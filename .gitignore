@@ -185,3 +185,8 @@ compile_commands.json
 
 # Eclipse generated file for annotation processors
 .factorypath
+
+# Ruflo / claude-flow agent state. Not robot code; never deploy it.
+.claude-flow/
+.swarm/
+ruvector.db

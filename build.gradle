@@ -31,10 +31,14 @@ deploy {
 
                 // Static files artifact
                 frcStaticFileDeploy(getArtifactTypeClass('FileTreeArtifact')) {
-                    files = project.fileTree('src/main/deploy')
+                    // Agent tool state can land here; keep it off the roboRIO.
+                    files = project.fileTree('src/main/deploy') {
+                        exclude '**/.claude-flow/**', '**/.swarm/**', '**/ruvector.db'
+                    }
                     directory = '/home/lvuser/deploy'
-                    deleteOldFiles = false // Change to true to delete files on roboRIO that no
-                                           // longer exist in deploy directory of this project
+                    // Delete files on the roboRIO that no longer exist in the deploy directory, so
+                    // it always matches this project.
+                    deleteOldFiles = true
                 }
             }
         }
@@ -77,6 +81,9 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    // One JVM per test class. YAMS and YAGSL keep global registries keyed by subsystem name and
+    // CAN ID, so a second class building the same subsystems would collide.
+    forkEvery = 1
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
 }
 

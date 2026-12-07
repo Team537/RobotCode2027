@@ -6,12 +6,14 @@ package frc.robot;
 
 import com.pathplanner.lib.auto.AutoBuilder;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
+import edu.wpi.first.wpilibj.RobotController;
 import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.Constants.OperatorConstants;
+import frc.robot.subsystems.intake.IntakeRoller;
 import frc.robot.subsystems.swervedrive.SwerveDriveSubsystem;
 import frc.robot.subsystems.vision.Vision;
 import yams.mechanisms.swerve.utility.SwerveInputStream;
@@ -29,6 +31,8 @@ public class RobotContainer {
 
   // The robot's subsystems and commands are defined here...
   private final SwerveDriveSubsystem m_swerve = new SwerveDriveSubsystem();
+
+  private final IntakeRoller m_intakeRoller = new IntakeRoller();
 
   // Feeds AprilTag poses into the drivetrain's pose estimator. Runs on its own in periodic().
   @SuppressWarnings("unused")
@@ -84,9 +88,22 @@ public class RobotContainer {
     // Start re-zeroes field-oriented forward to wherever the robot is facing.
     m_driverController.start().onTrue(m_swerve.zeroGyro());
 
-    // Hold X to lock the wheels in an X and resist pushing (defense). Safe at speed: the robot
-    // brakes smoothly first and locks once nearly stopped.
-    m_driverController.x().whileTrue(m_swerve.lock());
+    // Roller is off unless X is held.
+    m_intakeRoller.setDefaultCommand(m_intakeRoller.stop());
+
+    // Hold X to run the roller inward. Hold Y (alone or with X) to run it backward and spit the
+    // game piece out. Full power, on or off.
+    Trigger intakeHeld = m_driverController.x();
+    Trigger reverseHeld = m_driverController.y();
+    intakeHeld.and(reverseHeld.negate()).whileTrue(m_intakeRoller.intake());
+    reverseHeld.whileTrue(m_intakeRoller.eject());
+  }
+
+  /** Raw inputs for checking the robot from the dashboard. Call every loop. */
+  public void publishTelemetry() {
+    SmartDashboard.putNumber("Driver/rightTriggerAxis", m_driverController.getRightTriggerAxis());
+    SmartDashboard.putNumber("Driver/leftTriggerAxis", m_driverController.getLeftTriggerAxis());
+    SmartDashboard.putNumber("Robot/batteryVolts", RobotController.getBatteryVoltage());
   }
 
   /** Driver stick speeds, scaled down for normal rotation and for precision mode. */

@@ -4,6 +4,7 @@
 
 package frc.robot;
 
+import com.ctre.phoenix6.CANBus;
 import edu.wpi.first.apriltag.AprilTagFields;
 import edu.wpi.first.math.geometry.Rotation3d;
 import edu.wpi.first.math.geometry.Transform3d;
@@ -19,6 +20,13 @@ import edu.wpi.first.math.util.Units;
  * constants are needed, to reduce verbosity.
  */
 public final class Constants {
+  /**
+   * The CANivore loop. The four drive Krakens, the steer SPARK MAXes and the Pigeon stay on the
+   * roboRIO bus (canbus "" in the swerve JSON); every other CTRE device is on this one. The name
+   * must match the CANivore's name in Phoenix Tuner X.
+   */
+  public static final CANBus kUpperCanBus = new CANBus("Upper");
+
   public static class OperatorConstants {
     public static final int kDriverControllerPort = 0;
     // Stick values smaller than this are treated as zero so the robot doesn't creep.
@@ -67,6 +75,45 @@ public final class Constants {
      * kMaxLinearDecel takes about 1.1 s.
      */
     public static final double kLockBrakeTimeoutSeconds = 1.5;
+  }
+
+  /**
+   * Intake: a roller that pulls game pieces in. Values marked TODO are placeholders until the
+   * mechanism is measured.
+   */
+  public static class IntakeConstants {
+    // CAN IDs, all on kUpperCanBus. Swerve (2-9) and the Pigeon (42) are on the roboRIO bus.
+    /** Kraken X60. */
+    public static final int kRollerMotorId = 53;
+
+    // Roller.
+    /** Gear stages from motor to roller, each "in:out". 4.5:1 overall. */
+    public static final String[] kRollerGearStages = {"3:1", "3:1", "1:2"};
+    /** TODO: roller diameter in inches. */
+    public static final double kRollerDiameterIn = 2.0;
+    /** Flip if positive volts spit game pieces out. false ran the roller backward on X. */
+    public static final boolean kRollerMotorInverted = true;
+    /**
+     * Stator limit, set to the Kraken's default maximum. The supply limits below are what keep the
+     * breaker safe; this only stops the motor itself from overheating.
+     */
+    public static final double kRollerCurrentLimitAmps = 120.0;
+    /**
+     * Battery-side limits, for the 40 A breaker: up to 70 A for 1 s, then 40 A. Battery current is
+     * motor current times the fraction of 12 V applied, so gripping a stalled game piece at 120 A
+     * draws only about 25 A and is never limited. Spin-up peaks near 70 A for a fraction of a
+     * second. Only a game piece dragging the roller at part speed for over 1 s gets cut to 40 A,
+     * which is the case that would otherwise trip the breaker.
+     */
+    public static final double kRollerSupplyCurrentLimitAmps = 70.0;
+    public static final double kRollerSupplyCurrentLowerLimitAmps = 40.0;
+    public static final double kRollerSupplyCurrentLowerTimeSec = 1.0;
+    /**
+     * Roller volts while intaking and while ejecting. 12 is full power: about 22 rotations/s
+     * unloaded through 4.5:1, the fastest this gearing allows.
+     */
+    public static final double kRollerIntakeVolts = 12.0;
+    public static final double kRollerEjectVolts = -12.0;
   }
 
   public static class VisionConstants {
