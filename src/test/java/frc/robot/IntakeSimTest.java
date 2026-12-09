@@ -1,6 +1,8 @@
 package frc.robot;
 
+import static edu.wpi.first.units.Units.RPM;
 import static edu.wpi.first.units.Units.RotationsPerSecond;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ctre.phoenix6.unmanaged.Unmanaged;
@@ -8,6 +10,7 @@ import edu.wpi.first.hal.HAL;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.simulation.DriverStationSim;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import frc.robot.Constants.IntakeConstants;
 import frc.robot.subsystems.intake.IntakeRoller;
 import org.junit.jupiter.api.Test;
 
@@ -31,9 +34,9 @@ class IntakeSimTest {
 
     scheduler.schedule(roller.intake());
     runLoops(50);
-    // Full power through 4.5:1 is about 22 rotations/s unloaded.
-    double intakeRps = roller.getSpeed().in(RotationsPerSecond);
-    assertTrue(intakeRps > 15, "roller spins in at full power, got " + intakeRps);
+    // The velocity loop holds the intake speed, within 50 rpm unloaded.
+    double intakeRpm = roller.getSpeed().in(RPM);
+    assertEquals(IntakeConstants.kRollerIntakeRpm, intakeRpm, 50, "roller intake speed");
 
     scheduler.schedule(roller.stop());
     runLoops(50);
@@ -43,8 +46,8 @@ class IntakeSimTest {
 
     scheduler.schedule(roller.eject());
     runLoops(50);
-    double ejectRps = roller.getSpeed().in(RotationsPerSecond);
-    assertTrue(ejectRps < -15, "roller spins out at full power, got " + ejectRps);
+    double ejectRpm = roller.getSpeed().in(RPM);
+    assertEquals(IntakeConstants.kRollerEjectRpm, ejectRpm, 50, "roller eject speed");
 
     scheduler.cancelAll();
     scheduler.unregisterAllSubsystems();

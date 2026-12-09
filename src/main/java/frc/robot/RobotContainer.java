@@ -38,13 +38,16 @@ public class RobotContainer {
   @SuppressWarnings("unused")
   private final Vision m_vision = new Vision(m_swerve);
 
-  // Controller axes are negated because pushing a stick forward or left reads negative.
+  // Translation axes are negated because pushing a stick forward or left reads negative.
+  // Rotation is not negated: by convention it should be, but on the robot that turned the wrong
+  // way. TODO: the real cause is likely the drivetrain config (module locations or gyroInvert in
+  // deploy/swerve/base); once that's fixed, negate this again.
   private final SwerveInputStream m_driveStream =
       m_swerve
           .createInputStream(
               () -> -m_driverController.getLeftY(),
               () -> -m_driverController.getLeftX(),
-              () -> -m_driverController.getRightX())
+              () -> m_driverController.getRightX())
           .withDeadband(OperatorConstants.kDriveDeadband)
           // Cubing makes the first half of stick travel gentle while keeping full speed at full
           // stick. Speed scaling is done in driverSpeeds(), not with the stream's scale methods,

@@ -3,11 +3,13 @@ package frc.robot.subsystems.intake;
 import static edu.wpi.first.units.Units.Amps;
 import static edu.wpi.first.units.Units.Inches;
 import static edu.wpi.first.units.Units.Pounds;
+import static edu.wpi.first.units.Units.RPM;
 import static edu.wpi.first.units.Units.RotationsPerSecond;
 import static edu.wpi.first.units.Units.Volts;
 
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.hardware.TalonFX;
+import edu.wpi.first.math.controller.SimpleMotorFeedforward;
 import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
@@ -27,8 +29,8 @@ import yams.motorcontrollers.SmartMotorControllerConfig.TelemetryVerbosity;
 import yams.motorcontrollers.remote.TalonFXWrapper;
 
 /**
- * The intake roller that pulls game pieces in. Runs on plain voltage: full power is already the
- * fastest the gearing allows, so a speed loop adds nothing.
+ * The intake roller that pulls game pieces in. The TalonFX holds a set speed with its own velocity
+ * loop, so the roller runs the same speed as the battery drains.
  */
 public class IntakeRoller extends SubsystemBase {
   private final FlyWheel m_roller;
@@ -50,7 +52,10 @@ public class IntakeRoller extends SubsystemBase {
     SmartMotorControllerConfig motorConfig =
         new SmartMotorControllerConfig(this)
             .withVendorConfig(talonConfig)
-            .withControlMode(ControlMode.OPEN_LOOP)
+            .withControlMode(ControlMode.CLOSED_LOOP)
+            .withClosedLoopController(IntakeConstants.kRollerKp, 0, 0)
+            .withFeedforward(
+                new SimpleMotorFeedforward(IntakeConstants.kRollerKs, IntakeConstants.kRollerKv))
             .withGearing(gearing)
             .withMotorInverted(IntakeConstants.kRollerMotorInverted)
             // Coast so a game piece isn't clamped when the roller stops.
@@ -74,14 +79,14 @@ public class IntakeRoller extends SubsystemBase {
     m_roller = new FlyWheel(rollerConfig, motor);
   }
 
-  /** Spins the roller to pull game pieces in while held. */
+  /** Spins the roller at the intake speed to pull game pieces in while held. */
   public Command intake() {
-    return m_roller.setVoltage(Volts.of(IntakeConstants.kRollerIntakeVolts)).withName("Intake");
+    return m_roller.run(RPM.of(IntakeConstants.kRollerIntakeRpm)).withName("Intake");
   }
 
-  /** Spins the roller backward to spit game pieces out while held. */
+  /** Spins the roller backward at the eject speed to spit game pieces out while held. */
   public Command eject() {
-    return m_roller.setVoltage(Volts.of(IntakeConstants.kRollerEjectVolts)).withName("Eject");
+    return m_roller.run(RPM.of(IntakeConstants.kRollerEjectRpm)).withName("Eject");
   }
 
   /** Stops the roller and lets it coast. */
@@ -98,6 +103,7 @@ public class IntakeRoller extends SubsystemBase {
   public void periodic() {
     m_roller.updateTelemetry();
     SmartDashboard.putNumber("IntakeRoller/measuredRps", getSpeed().in(RotationsPerSecond));
+    SmartDashboard.putNumber("IntakeRoller/measuredRpm", getSpeed().in(RPM));
   }
 
   @Override

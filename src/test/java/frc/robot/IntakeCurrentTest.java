@@ -33,13 +33,14 @@ class IntakeCurrentTest {
     DriverStationSim.setEnabled(true);
     runLoops(5, null);
 
-    // Roller spin-up from rest at full power.
+    // Roller spin-up from rest to the intake speed.
     Peak rollerPeak = new Peak(rollerMotor);
     scheduler.schedule(roller.intake());
     int spinUpLoops = -1;
+    double targetRps = IntakeConstants.kRollerIntakeRpm / 60.0;
     for (int i = 0; i < 50; i++) {
       runLoops(1, rollerPeak);
-      if (spinUpLoops < 0 && roller.getSpeed().in(RotationsPerSecond) > 0.9 * 22) {
+      if (spinUpLoops < 0 && roller.getSpeed().in(RotationsPerSecond) > 0.9 * targetRps) {
         spinUpLoops = i + 1;
       }
     }
@@ -63,6 +64,12 @@ class IntakeCurrentTest {
     assertTrue(rollerConfig.CurrentLimits.SupplyCurrentLimitEnable);
     assertTrue(rollerConfig.CurrentLimits.StatorCurrentLimitEnable);
     assertEquals(NeutralModeValue.Coast, rollerConfig.MotorOutput.NeutralMode);
+    // 2:1 gearing, so Phoenix Tuner's velocity reads in roller rotations/s.
+    assertEquals(2.0, rollerConfig.Feedback.SensorToMechanismRatio, 1e-6);
+    // The TalonFX stores gains with limited precision: 0.1 reads back as 0.0996.
+    assertEquals(IntakeConstants.kRollerKp, rollerConfig.Slot0.kP, 1e-3);
+    assertEquals(IntakeConstants.kRollerKs, rollerConfig.Slot0.kS, 1e-3);
+    assertEquals(IntakeConstants.kRollerKv, rollerConfig.Slot0.kV, 1e-3);
 
     scheduler.cancelAll();
     scheduler.unregisterAllSubsystems();

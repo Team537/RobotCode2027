@@ -87,11 +87,14 @@ public final class Constants {
     public static final int kRollerMotorId = 53;
 
     // Roller.
-    /** Gear stages from motor to roller, each "in:out". 4.5:1 overall. */
-    public static final String[] kRollerGearStages = {"3:1", "3:1", "1:2"};
+    /**
+     * Gear stages from motor to roller, each "in:out". 2:1 overall: about 50 rotations/s (3000 rpm)
+     * at the roller unloaded at 12 V.
+     */
+    public static final String[] kRollerGearStages = {"2:1"};
     /** TODO: roller diameter in inches. */
     public static final double kRollerDiameterIn = 2.0;
-    /** Flip if positive volts spit game pieces out. false ran the roller backward on X. */
+    /** Flip if positive speed spits game pieces out. false ran the roller backward on X. */
     public static final boolean kRollerMotorInverted = true;
     /**
      * Stator limit, set to the Kraken's default maximum. The supply limits below are what keep the
@@ -99,21 +102,30 @@ public final class Constants {
      */
     public static final double kRollerCurrentLimitAmps = 120.0;
     /**
-     * Battery-side limits, for the 40 A breaker: up to 70 A for 1 s, then 40 A. Battery current is
-     * motor current times the fraction of 12 V applied, so gripping a stalled game piece at 120 A
-     * draws only about 25 A and is never limited. Spin-up peaks near 70 A for a fraction of a
-     * second. Only a game piece dragging the roller at part speed for over 1 s gets cut to 40 A,
-     * which is the case that would otherwise trip the breaker.
+     * Battery-side limits, for the 40 A breaker: a flat 40 A, since the initial limit and the lower
+     * step are both 40. Battery current is motor current times the fraction of 12 V applied, so
+     * gripping a stalled game piece at 120 A draws only about 25 A and is never limited. Spin-up
+     * and a game piece dragging the roller at part speed are held to 40 A. These limits only cap
+     * torque; they don't change top speed, which the gearing sets.
      */
-    public static final double kRollerSupplyCurrentLimitAmps = 70.0;
+    public static final double kRollerSupplyCurrentLimitAmps = 40.0;
     public static final double kRollerSupplyCurrentLowerLimitAmps = 40.0;
     public static final double kRollerSupplyCurrentLowerTimeSec = 1.0;
     /**
-     * Roller volts while intaking and while ejecting. 12 is full power: about 22 rotations/s
-     * unloaded through 4.5:1, the fastest this gearing allows.
+     * Roller speed at the output shaft while intaking and while ejecting, held by the TalonFX's
+     * velocity loop. The gearing allows 3000 rpm: intake at 1800 leaves about 5 V to push through a
+     * game piece, eject at 2500 about 2 V.
      */
-    public static final double kRollerIntakeVolts = 12.0;
-    public static final double kRollerEjectVolts = -12.0;
+    public static final double kRollerIntakeRpm = 1800.0;
+    public static final double kRollerEjectRpm = -2500.0;
+    /**
+     * Velocity loop gains, in volts per roller rotation/s. kV is 12 V over the 50 rotations/s free
+     * speed. kS and kP are starting points: tune kS until the roller just starts to turn, then
+     * raise kP if it sags under load.
+     */
+    public static final double kRollerKs = 0.1;
+    public static final double kRollerKv = 0.24;
+    public static final double kRollerKp = 0.1;
   }
 
   public static class VisionConstants {
