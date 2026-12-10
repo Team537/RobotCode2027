@@ -13,6 +13,7 @@ import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.Constants.OperatorConstants;
+import frc.robot.subsystems.intake.IntakePivot;
 import frc.robot.subsystems.intake.IntakeRoller;
 import frc.robot.subsystems.swervedrive.SwerveDriveSubsystem;
 import frc.robot.subsystems.vision.Vision;
@@ -33,6 +34,8 @@ public class RobotContainer {
   private final SwerveDriveSubsystem m_swerve = new SwerveDriveSubsystem();
 
   private final IntakeRoller m_intakeRoller = new IntakeRoller();
+
+  private final IntakePivot m_intakePivot = new IntakePivot();
 
   // Feeds AprilTag poses into the drivetrain's pose estimator. Runs on its own in periodic().
   @SuppressWarnings("unused")
@@ -91,13 +94,16 @@ public class RobotContainer {
     // Start re-zeroes field-oriented forward to wherever the robot is facing.
     m_driverController.start().onTrue(m_swerve.zeroGyro());
 
-    // Roller is off unless X is held.
+    // With nothing pressed the intake holds up and the roller coasts.
+    m_intakePivot.setDefaultCommand(m_intakePivot.up());
     m_intakeRoller.setDefaultCommand(m_intakeRoller.stop());
 
-    // Hold X to run the roller inward. Hold Y (alone or with X) to run it backward and spit the
-    // game piece out. Full power, on or off.
+    // Hold X to lower the intake and run the roller inward; release to raise it and let the
+    // roller coast. Hold Y (alone or with X) to run the roller backward and spit the game piece
+    // out; the intake stays wherever X puts it.
     Trigger intakeHeld = m_driverController.x();
     Trigger reverseHeld = m_driverController.y();
+    intakeHeld.whileTrue(m_intakePivot.down());
     intakeHeld.and(reverseHeld.negate()).whileTrue(m_intakeRoller.intake());
     reverseHeld.whileTrue(m_intakeRoller.eject());
   }

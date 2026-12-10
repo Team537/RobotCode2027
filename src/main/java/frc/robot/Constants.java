@@ -78,8 +78,8 @@ public final class Constants {
   }
 
   /**
-   * Intake: a roller that pulls game pieces in. Values marked TODO are placeholders until the
-   * mechanism is measured.
+   * Intake: a roller that pulls game pieces in, on a pivot that lowers it to the floor. Values
+   * marked TODO are placeholders until the mechanism is measured.
    */
   public static class IntakeConstants {
     // CAN IDs, all on kUpperCanBus. Swerve (2-9) and the Pigeon (42) are on the roboRIO bus.
@@ -126,6 +126,54 @@ public final class Constants {
     public static final double kRollerKs = 0.1;
     public static final double kRollerKv = 0.24;
     public static final double kRollerKp = 0.1;
+
+    // Pivot: swings the intake between up (stowed) and down (intaking).
+    /** Kraken X44. */
+    public static final int kPivotMotorId = 55;
+    /** CANcoder on the pivot shaft, read 1:1 with the pivot. */
+    public static final int kPivotEncoderId = 43;
+    /**
+     * Gear stages from motor to pivot, each "in:out": 5:1, 5:1, 3:1, then a 24-tooth gear driving a
+     * 36-tooth one. 112.5:1 overall, about 1.15 rotations/s at the pivot unloaded at 12 V.
+     */
+    public static final String[] kPivotGearStages = {"5:1", "5:1", "3:1", "36:24"};
+    /**
+     * Positive is down, the way the CANcoder counts (counterclockwise positive). The motor turns up
+     * on positive output, so it's inverted to match. (Both early robot runs went wrong because the
+     * CANcoder's Position was a rotation off its absolute reading, not because of this; see
+     * IntakePivot.seedEncoderFromAbsolute.)
+     */
+    public static final boolean kPivotMotorInverted = true;
+    /**
+     * Pivot positions, in CANcoder rotations. The CANcoder reads in [0, 1) so the travel between
+     * them never crosses its wrap point: up was measured at -0.705 relative and 0.294 absolute, down
+     * at -0.43 (0.57 in this range). About 0.276 rotations, or 99 degrees, apart.
+     */
+    public static final double kPivotUpRot = 0.294;
+    public static final double kPivotDownRot = 0.57;
+    /** Soft limits: the motor won't drive past these, a little beyond up and down. */
+    public static final double kPivotSoftLimitUpRot = 0.284;
+    public static final double kPivotSoftLimitDownRot = 0.58;
+    /**
+     * Motion profile, rotations/s and rotations/s²: up to down in about 2 s (cruise 0.18, 0.5 s to
+     * speed up and 0.5 s to slow down). Time is roughly 0.276 / cruise + cruise / accel.
+     */
+    public static final double kPivotCruiseRps = 0.18;
+    public static final double kPivotAccelRpsPerSec = 0.36;
+    /**
+     * Position loop gains, in volts per pivot rotation (kP) and per rotation/s (kV). kV is 12 V over
+     * the 1.15 rotations/s free speed. kS and kP are starting points: raise kP if the pivot sags
+     * or stops short of a target.
+     */
+    public static final double kPivotKs = 0.1;
+    public static final double kPivotKv = 10.4;
+    public static final double kPivotKp = 40.0;
+    /**
+     * Current limits. Stator stays at 40 A: at 20 A the pivot couldn't follow the 2 s profile (in
+     * sim it lost control and overshot down). Supply at 20 A keeps the draw off the breaker.
+     */
+    public static final double kPivotStatorCurrentLimitAmps = 40.0;
+    public static final double kPivotSupplyCurrentLimitAmps = 20.0;
   }
 
   public static class VisionConstants {
