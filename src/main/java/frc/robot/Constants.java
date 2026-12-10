@@ -20,14 +20,14 @@ public final class Constants {
   }
 
   public static class DriveConstants {
-    /** Kraken X60 free speed (6000 rpm, no FOC) through 4.71:1 onto a 3 in wheel. */
-    public static final double kMaxModuleSpeedMps = 5.08;
+    /** Kraken X60 free speed (6000 rpm, no FOC) through 5.89:1 onto a 4 in wheel. */
+    public static final double kMaxModuleSpeedMps = 5.42;
 
     /**
      * Top speed the chassis is allowed to request. 85% of free speed is a safe start; replace with
      * the measured plateau from the max-speed test, and keep PathPlanner's maxDriveSpeed in sync.
      */
-    public static final double kMaxChassisSpeedMps = 4.3;
+    public static final double kMaxChassisSpeedMps = 4.6;
 
     public static final double kMaxAngularSpeedDps = 540.0;
   }

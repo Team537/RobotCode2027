@@ -6,24 +6,24 @@
     "canbus": ""
   },
   "angle": {
-    "type": "sparkmax_neo550",
+    "type": "talonfx_krakenx44",
     "id": 9,
     "canbus": ""
   },
   "inverted": {
-    "drive": false,
-    "angle": false
+    "drive": true,
+    "angle": true
   },
   "absoluteEncoder": {
-    "type": "revthroughbore_attached",
-    "id": 0,
+    "type": "cancoder_can",
+    "id": 18,
     "channel": 0,
     "canbus": ""
   },
-  "absoluteEncoderOffset": 90,
-  "absoluteEncoderInverted": true,
+  "absoluteEncoderOffset": -136.40616,
+  "absoluteEncoderInverted": false,
   "location": {
-    "front": -8.25,
-    "left": -8.25
+    "front": -10,
+    "left": -10
   }
 }
