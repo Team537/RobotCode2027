@@ -23,6 +23,7 @@ import edu.wpi.first.math.numbers.N3;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.Filesystem;
 import edu.wpi.first.wpilibj.smartdashboard.Field2d;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants.DriveConstants;
@@ -31,6 +32,7 @@ import frc.robot.util.HeadingHold;
 import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
@@ -52,7 +54,12 @@ import yams.telemetry.SwerveDriveTelemetryConfig;
  */
 public class SwerveDriveSubsystem extends SubsystemBase {
   private final SwerveDrive m_drive;
-  private final HeadingHold m_headingHold = new HeadingHold(() -> getPose().getRotation());
+  // Holds the driver heading, not the pose's: vision corrections to the pose would otherwise make
+  // the hold twitch the robot.
+  private final HeadingHold m_headingHold = new HeadingHold(this::getDriverHeading);
+  private Optional<DriverStation.Alliance> m_lastAlliance = Optional.empty();
+  /** Gyro reading at which the driver heading reads 0. See {@link #getDriverHeading()}. */
+  private Rotation2d m_driverHeadingOffset = Rotation2d.kZero;
 
   /** Creates the drivetrain from the YAGSL config in deploy/swerve/base. */
   public SwerveDriveSubsystem() {
@@ -120,7 +127,7 @@ public class SwerveDriveSubsystem extends SubsystemBase {
 
     AutoBuilder.configure(
         m_drive::getPose,
-        m_drive::resetOdometry,
+        this::resetOdometry,
         m_drive::getRobotRelativeSpeed,
         (speeds, feedforwards) ->
             m_drive.setRobotRelativeChassisSpeeds(speeds, feedforwards.linearForces()),
@@ -177,18 +184,64 @@ public class SwerveDriveSubsystem extends SubsystemBase {
         .andThen(
             run(
                 () ->
-                    m_drive.setFieldRelativeChassisSpeeds(
+                    driveFieldRelative(
                         m_headingHold.calculate(limiter.calculate(speeds.get())))))
         .withName("Drive");
   }
 
   /**
-   * Zeroes the gyro so the robot's current heading becomes forward.
+   * Drives field-relative (blue-origin: +x toward the red wall, +y to the left as seen from blue)
+   * using the driver heading.
+   */
+  private void driveFieldRelative(ChassisSpeeds fieldRelative) {
+    m_drive.setRobotRelativeChassisSpeeds(
+        ChassisSpeeds.fromFieldRelativeSpeeds(fieldRelative, getDriverHeading()));
+  }
+
+  /**
+   * The heading driving is relative to: the gyro, shifted so it reads the alliance's forward when
+   * the robot faces away from the driver station.
    *
-   * @return Command that zeroes the gyro.
+   * <p>Not the pose estimate's heading. Vision (and an auto's starting pose) can move that to the
+   * true field heading, which only matches the driver's view on a real field with the driver at
+   * their wall; in the shop it turned the sticks around. This only changes when the driver presses
+   * Start, the alliance changes while disabled, or an auto resets the pose.
+   */
+  public Rotation2d getDriverHeading() {
+    return getHeading().minus(m_driverHeadingOffset);
+  }
+
+  /** Makes the driver heading read {@code heading} right now. */
+  private void setDriverHeading(Rotation2d heading) {
+    m_driverHeadingOffset = getHeading().minus(heading);
+    m_headingHold.reset();
+  }
+
+  /**
+   * Heading the robot faces when it points away from this alliance's driver station: 0° on blue,
+   * 180° on red. Blue when the alliance isn't known yet.
+   */
+  public static Rotation2d allianceForward() {
+    return DriverStation.getAlliance().orElse(DriverStation.Alliance.Blue)
+            == DriverStation.Alliance.Red
+        ? Rotation2d.k180deg
+        : Rotation2d.kZero;
+  }
+
+  /** Sets the robot's current heading to the alliance's forward, keeping its position. */
+  public void resetHeadingToAllianceForward() {
+    m_drive.resetOdometry(new Pose2d(getPose().getTranslation(), allianceForward()));
+    setDriverHeading(allianceForward());
+  }
+
+  /**
+   * Makes the robot's current heading forward: point it away from your driver station and press.
+   * Works on either alliance, since red's forward is 180° on the field.
+   *
+   * @return Command that resets the heading.
    */
   public Command zeroGyro() {
-    return runOnce(m_drive::zeroGyro).withName("Zero Gyro");
+    return runOnce(this::resetHeadingToAllianceForward).withName("Zero Gyro");
   }
 
   /**
@@ -209,7 +262,7 @@ public class SwerveDriveSubsystem extends SubsystemBase {
     Command slowDown =
         runOnce(() -> brake.reset(m_drive.getFieldRelativeSpeed()))
             .andThen(
-                run(() -> m_drive.setFieldRelativeChassisSpeeds(brake.calculate(new ChassisSpeeds())))
+                run(() -> driveFieldRelative(brake.calculate(new ChassisSpeeds())))
                     .until(this::isNearlyStopped))
             // Backstop in case the robot is being pushed and never reads "stopped".
             .withTimeout(DriveConstants.kLockBrakeTimeoutSeconds);
@@ -230,9 +283,13 @@ public class SwerveDriveSubsystem extends SubsystemBase {
     return m_drive.getPose();
   }
 
-  /** Resets odometry to the given field-relative, blue-origin pose. */
+  /**
+   * Resets odometry to the given field-relative, blue-origin pose. Autos call this at their start
+   * with the robot placed where the auto says, so the driver heading follows it too.
+   */
   public void resetOdometry(Pose2d pose) {
     m_drive.resetOdometry(pose);
+    setDriverHeading(pose.getRotation());
   }
 
   /** Returns the robot's heading as reported by the gyro. */
@@ -264,7 +321,22 @@ public class SwerveDriveSubsystem extends SubsystemBase {
 
   @Override
   public void periodic() {
+    // When the alliance becomes known or changes while disabled (switching sides in practice),
+    // assume the robot was set down facing away from the new driver station. Autos reset the pose
+    // themselves when they start, so this never fights them.
+    Optional<DriverStation.Alliance> alliance = DriverStation.getAlliance();
+    if (alliance.isPresent() && !alliance.equals(m_lastAlliance) && DriverStation.isDisabled()) {
+      resetHeadingToAllianceForward();
+      m_lastAlliance = alliance;
+    }
+
     m_drive.updateTelemetry();
+    // Turning the robot counterclockwise (seen from above) should make both of these go up.
+    SmartDashboard.putNumber("Drive/headingDeg", getPose().getRotation().getDegrees());
+    // What the sticks are relative to: 0 = away from the blue wall, 180 = away from the red wall.
+    SmartDashboard.putNumber("Drive/driverHeadingDeg", getDriverHeading().getDegrees());
+    SmartDashboard.putNumber("Drive/gyroDeg", getHeading().getDegrees());
+    SmartDashboard.putString("Drive/alliance", alliance.map(Enum::name).orElse("unknown"));
   }
 
   @Override

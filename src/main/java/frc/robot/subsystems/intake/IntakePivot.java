@@ -6,10 +6,12 @@ import static edu.wpi.first.units.Units.Pounds;
 import static edu.wpi.first.units.Units.Rotations;
 import static edu.wpi.first.units.Units.RotationsPerSecond;
 import static edu.wpi.first.units.Units.RotationsPerSecondPerSecond;
+import static edu.wpi.first.units.Units.Volts;
 
 import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.hardware.TalonFX;
 import edu.wpi.first.math.controller.SimpleMotorFeedforward;
+import edu.wpi.first.math.filter.Debouncer;
 import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.units.measure.Angle;
 import edu.wpi.first.wpilibj.DriverStation;
@@ -19,6 +21,7 @@ import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
 import frc.robot.Constants.IntakeConstants;
+import frc.robot.util.KrakenX44;
 import yams.gearing.GearBox;
 import yams.gearing.MechanismGearing;
 import yams.mechanisms.config.PivotConfig;
@@ -37,7 +40,14 @@ import yams.motorcontrollers.remote.TalonFXWrapper;
  */
 public class IntakePivot extends SubsystemBase {
   private final Pivot m_pivot;
+  private final SmartMotorController m_motor;
   private final CANcoder m_encoder;
+  private boolean m_holdingStow = false;
+  /** Where the intake was when the push started: the stop, as the CANcoder actually reads it. */
+  private double m_holdStartRot = IntakeConstants.kPivotStowStopRot;
+  /** True once the pivot has sat still near the top for a moment. */
+  private final Debouncer m_stalledNearTop =
+      new Debouncer(IntakeConstants.kPivotStoppedSeconds, Debouncer.DebounceType.kRising);
 
   public IntakePivot() {
     MechanismGearing gearing =
@@ -74,19 +84,20 @@ public class IntakePivot extends SubsystemBase {
 
     SmartMotorController motor =
         new TalonFXWrapper(
-            new TalonFX(IntakeConstants.kPivotMotorId, Constants.kUpperCanBus),
+            KrakenX44.create(IntakeConstants.kPivotMotorId, Constants.kUpperCanBus),
             DCMotor.getKrakenX44(1),
             motorConfig);
 
     PivotConfig pivotConfig =
         new PivotConfig()
-            // Sim only: where the simulated intake physically stops.
+            // Sim only: where the simulated intake physically stops. Up is the stow hard stop.
             .withHardLimits(
-                Rotations.of(IntakeConstants.kPivotSoftLimitUpRot - 0.01),
+                Rotations.of(IntakeConstants.kPivotStowStopRot),
                 Rotations.of(IntakeConstants.kPivotSoftLimitDownRot + 0.01))
             .withTelemetry("IntakePivot", TelemetryVerbosity.HIGH);
 
     m_pivot = new Pivot(pivotConfig, motor);
+    m_motor = motor;
     m_encoder = encoder;
 
     // The TalonFX closes the loop on the CANcoder's Position, a multi-turn counter that can sit a
@@ -129,9 +140,71 @@ public class IntakePivot extends SubsystemBase {
     }
   }
 
-  /** Moves the intake up and holds it there. Use as the default command. */
+  /**
+   * Moves the intake up and keeps it pressed against the stow hard stop. Use as the default
+   * command.
+   *
+   * <p>The motion profile brings it to just short of the stop, then a small constant push toward
+   * up takes over instead of PID. Pressed against the stop, the gearbox play stays taken up on one
+   * side, so the pivot can't hunt back and forth and the belt doesn't get shock-loaded. If the
+   * intake gets knocked well off the stop, the profile runs again to bring it back.
+   */
   public Command up() {
-    return m_pivot.setAngle(Rotations.of(IntakeConstants.kPivotUpRot)).withName("Pivot up");
+    Command profileUp =
+        m_pivot
+            .setAngle(Rotations.of(IntakeConstants.kPivotUpRot))
+            .until(this::isAtStop)
+            // Backstop: never let the PID push for longer than a full move takes.
+            .withTimeout(IntakeConstants.kPivotUpTimeoutSeconds)
+            .beforeStarting(
+                () -> {
+                  m_holdingStow = false;
+                  m_stalledNearTop.calculate(false);
+                });
+    Command pushIntoStop =
+        run(() -> m_motor.setVoltage(Volts.of(-IntakeConstants.kPivotHoldVolts)))
+            .beforeStarting(
+                () -> {
+                  m_holdingStow = true;
+                  m_holdStartRot = rot();
+                })
+            .until(this::isKnockedOffStop)
+            .finallyDo(() -> m_holdingStow = false);
+    return profileUp.andThen(pushIntoStop).repeatedly().withName("Pivot up");
+  }
+
+  /**
+   * True once the intake is at the stop: either the profile has it within reach of the stop, or it
+   * has stopped moving near the top. The second catches a stop that sits short of
+   * kPivotStowStopRot. There the profile could never reach its target, and the PID would keep
+   * pushing harder into the stop, stalling the motor.
+   */
+  private boolean isAtStop() {
+    boolean nearTarget = rot() <= IntakeConstants.kPivotUpRot + IntakeConstants.kPivotHoldEngageRot;
+    boolean stalledNearTop =
+        m_stalledNearTop.calculate(
+            rot() <= IntakeConstants.kPivotStowStopRot + IntakeConstants.kPivotStopSearchRot
+                && Math.abs(m_motor.getMechanismVelocity().in(RotationsPerSecond))
+                    < IntakeConstants.kPivotStoppedRps);
+    return nearTarget || stalledNearTop;
+  }
+
+  /**
+   * True if the intake has been knocked well off where it settled against the stop, so the small
+   * push shouldn't be trusted to bring it back. Measured from where it settled, not from
+   * kPivotStowStopRot, so a stop that reads differently can't make it flip between the two.
+   */
+  private boolean isKnockedOffStop() {
+    return rot() > m_holdStartRot + IntakeConstants.kPivotHoldReleaseRot;
+  }
+
+  /** True while the intake is being pushed into the stow stop. */
+  public boolean isHoldingStow() {
+    return m_holdingStow;
+  }
+
+  private double rot() {
+    return getAngle().in(Rotations);
   }
 
   /** Moves the intake down and holds it there while running. */
@@ -148,6 +221,10 @@ public class IntakePivot extends SubsystemBase {
   public void periodic() {
     m_pivot.updateTelemetry();
     SmartDashboard.putNumber("IntakePivot/positionRot", getAngle().in(Rotations));
+    SmartDashboard.putBoolean("IntakePivot/holdingStow", m_holdingStow);
+    // Where the stop actually is, as the CANcoder reads it: put this in kPivotStowStopRot.
+    SmartDashboard.putNumber("IntakePivot/holdStartRot", m_holdStartRot);
+    SmartDashboard.putNumber("IntakePivot/statorAmps", m_motor.getStatorCurrent().in(Amps));
     // Should match positionRot. If they differ, the pivot is aiming at the wrong place.
     SmartDashboard.putNumber(
         "IntakePivot/absoluteRot", m_encoder.getAbsolutePosition().getValueAsDouble());

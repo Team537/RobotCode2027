@@ -63,26 +63,40 @@ class IntakePivotSimTest {
         .refresh(encoderConfig);
     assertEquals(1.0, encoderConfig.MagnetSensor.AbsoluteSensorDiscontinuityPoint, 1e-6);
 
+    // Starts just short of the stop: the default command pushes it the rest of the way and keeps
+    // pushing, with a small constant voltage rather than PID.
     DriverStationSim.setEnabled(true);
-    runLoops(25);
-    assertEquals(IntakeConstants.kPivotUpRot, rot(pivot), kTolRot, "starts and holds up");
+    runLoops(50);
+    assertEquals(
+        IntakeConstants.kPivotStowStopRot, rot(pivot), kTolRot, "pressed against the stow stop");
+    assertTrue(pivot.isHoldingStow(), "holding with the push, not PID");
+    assertEquals(
+        -IntakeConstants.kPivotHoldVolts,
+        motor.getMotorVoltage().refresh().getValueAsDouble(),
+        0.05,
+        "pushing toward up with the hold voltage");
 
     // Down: should arrive in about 2 s and stay there.
     scheduler.schedule(pivot.down());
     long downMs = msUntilNear(pivot, IntakeConstants.kPivotDownRot, 5000);
     System.out.printf("RESULT pivot up to down: %d ms%n", downMs);
     assertTrue(downMs >= 0, "pivot reached down, at " + rot(pivot));
+    assertTrue(!pivot.isHoldingStow(), "not pushing up while going down");
     assertTrue(
-        downMs >= 1700 && downMs <= 2600,
+        downMs >= 1700 && downMs <= 2700,
         "up to down takes about 2 s, took " + downMs + " ms");
     runLoops(25);
     assertEquals(IntakeConstants.kPivotDownRot, rot(pivot), kTolRot, "holds down");
 
-    // Release: the default command brings it back up.
+    // Release: the default command profiles it back up, then pushes it into the stop.
     scheduler.cancelAll();
-    long upMs = msUntilNear(pivot, IntakeConstants.kPivotUpRot, 5000);
-    System.out.printf("RESULT pivot down to up: %d ms%n", upMs);
-    assertTrue(upMs >= 0, "pivot returned up, at " + rot(pivot));
+    long upMs = msUntilNear(pivot, IntakeConstants.kPivotStowStopRot, 5000);
+    System.out.printf("RESULT pivot down to stow stop: %d ms%n", upMs);
+    assertTrue(upMs >= 0, "pivot returned to the stop, at " + rot(pivot));
+    runLoops(25);
+    assertTrue(pivot.isHoldingStow(), "holding against the stop again");
+    assertEquals(
+        IntakeConstants.kPivotStowStopRot, rot(pivot), kTolRot, "stays pressed against the stop");
 
     scheduler.cancelAll();
     scheduler.unregisterAllSubsystems();
