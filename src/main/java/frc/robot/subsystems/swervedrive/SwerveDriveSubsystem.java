@@ -4,32 +4,33 @@
 
 package frc.robot.subsystems.swervedrive;
 
-import static edu.wpi.first.units.Units.DegreesPerSecond;
-import static edu.wpi.first.units.Units.MetersPerSecond;
-import static edu.wpi.first.units.Units.Seconds;
+import static org.wpilib.units.Units.DegreesPerSecond;
+import static org.wpilib.units.Units.MetersPerSecond;
+import static org.wpilib.units.Units.Seconds;
 
 import com.pathplanner.lib.auto.AutoBuilder;
 import com.pathplanner.lib.config.PIDConstants;
 import com.pathplanner.lib.config.RobotConfig;
 import com.pathplanner.lib.controllers.PPHolonomicDriveController;
-import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.Filesystem;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.system.Filesystem;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.SubsystemBase;
 import frc.robot.Constants.DriveConstants;
 import java.io.File;
 import java.io.IOException;
 import java.util.function.DoubleSupplier;
 import org.json.simple.parser.ParseException;
-import swervelib.parser.SwerveParser;
-import yams.mechanisms.config.SwerveDriveConfig;
-import yams.mechanisms.swerve.SwerveDrive;
-import yams.mechanisms.swerve.utility.SwerveInputStream;
-import yams.motorcontrollers.SmartMotorControllerConfig.TelemetryVerbosity;
-import yams.telemetry.SwerveDriveTelemetryConfig;
+import swervelib.commands2.SwerveParser;
+import yams.commands2.config.SwerveDriveConfig;
+import yams.commands2.swerve.SwerveDrive;
+import yams.commands2.swerve.SwerveInputStream;
+import yams.core.telemetry.enums.TelemetryVerbosity;
+import yams.core.telemetry.SwerveDriveTelemetryConfig;
 
 /**
  * Swerve drivetrain. YAGSL builds the hardware from the JSON config in deploy/swerve/base, and
@@ -43,7 +44,7 @@ public class SwerveDriveSubsystem extends SubsystemBase {
     SwerveDriveConfig config =
         new SwerveDriveConfig()
             .withSubsystem(this)
-            .withStartingPose(new Pose2d(3, 3, Rotation2d.kZero))
+            .withStartingPose(new Pose2d(3, 3, Rotation2d.ZERO))
             .withTranslationController(new PIDController(4, 0, 0))
             .withRotationController(new PIDController(1, 0, 0))
             .withMaximumModuleSpeed(MetersPerSecond.of(DriveConstants.kMaxModuleSpeedMps))
@@ -54,8 +55,9 @@ public class SwerveDriveSubsystem extends SubsystemBase {
             .withDiscretizationTime(Seconds.of(0.02))
             .withTelemetry("swerve", new SwerveDriveTelemetryConfig(TelemetryVerbosity.HIGH));
 
-    SwerveParser.parse(new File(Filesystem.getDeployDirectory(), "swerve/base"));
-    m_drive = SwerveParser.createSwerveDrive(config);
+    m_drive =
+        SwerveParser.createSwerveDrive(
+            new File(Filesystem.getDeployDirectory(), "swerve/base"), config);
 
     configurePathPlanner();
   }
@@ -79,8 +81,8 @@ public class SwerveDriveSubsystem extends SubsystemBase {
             new PIDConstants(5.0, 0.0, 0.0), new PIDConstants(5.0, 0.0, 0.0)),
         config,
         () ->
-            DriverStation.getAlliance().orElse(DriverStation.Alliance.Blue)
-                == DriverStation.Alliance.Red,
+            MatchState.getAlliance().orElse(Alliance.BLUE)
+                == Alliance.RED,
         this);
   }
 
@@ -109,12 +111,13 @@ public class SwerveDriveSubsystem extends SubsystemBase {
   }
 
   /**
-   * Zeroes the gyro so the robot's current heading becomes forward.
+   * Zeroes the odometry heading so the way the robot is facing becomes field-oriented forward. The
+   * gyro's own reading is not changed.
    *
-   * @return Command that zeroes the gyro.
+   * @return Command that zeroes the heading.
    */
   public Command zeroGyro() {
-    return runOnce(m_drive::zeroGyro).withName("Zero Gyro");
+    return runOnce(m_drive::zeroOdometryHeading).withName("Zero Gyro");
   }
 
   /**
@@ -138,7 +141,7 @@ public class SwerveDriveSubsystem extends SubsystemBase {
 
   /** Returns the robot's heading as reported by the gyro. */
   public Rotation2d getHeading() {
-    return new Rotation2d(m_drive.getGyroAngle());
+    return m_drive.getGyroRotation3d().toRotation2d();
   }
 
   /**

@@ -5,14 +5,14 @@
 package frc.robot;
 
 import com.pathplanner.lib.auto.AutoBuilder;
-import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
-import edu.wpi.first.wpilibj2.command.button.Trigger;
+import org.wpilib.tunable.Tunables;
+import org.wpilib.tunable.Selectable;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.button.CommandXboxController;
+import org.wpilib.command2.button.Trigger;
 import frc.robot.Constants.OperatorConstants;
 import frc.robot.subsystems.swervedrive.SwerveDriveSubsystem;
-import yams.mechanisms.swerve.utility.SwerveInputStream;
+import yams.commands2.swerve.SwerveInputStream;
 
 /**
  * This class is where the bulk of the robot should be declared. Since Command-based is a
@@ -21,7 +21,7 @@ import yams.mechanisms.swerve.utility.SwerveInputStream;
  * subsystems, commands, and trigger mappings) should be declared here.
  */
 public class RobotContainer {
-  // Replace with CommandPS4Controller or CommandJoystick if needed
+  // Replace with CommandDualShock4Controller or CommandJoystick if needed
   private final CommandXboxController m_driverController =
       new CommandXboxController(OperatorConstants.kDriverControllerPort);
 
@@ -39,12 +39,12 @@ public class RobotContainer {
           .withAllianceRelativeControl();
 
   // Lists every auto in deploy/pathplanner/autos.
-  private final SendableChooser<Command> m_autoChooser;
+  private final Selectable<Command> m_autoChooser;
 
   /** The container for the robot. Contains subsystems, OI devices, and commands. */
   public RobotContainer() {
     m_autoChooser = AutoBuilder.buildAutoChooser();
-    SmartDashboard.putData("Auto Chooser", m_autoChooser);
+    Tunables.publish("Auto Chooser", m_autoChooser);
 
     // Configure the trigger bindings
     configureBindings();
@@ -54,9 +54,9 @@ public class RobotContainer {
    * Use this method to define your trigger->command mappings. Triggers can be created via the
    * {@link Trigger#Trigger(java.util.function.BooleanSupplier)} constructor with an arbitrary
    * predicate, or via the named factories in {@link
-   * edu.wpi.first.wpilibj2.command.button.CommandGenericHID}'s subclasses for {@link
-   * CommandXboxController Xbox}/{@link edu.wpi.first.wpilibj2.command.button.CommandPS4Controller
-   * PS4} controllers or {@link edu.wpi.first.wpilibj2.command.button.CommandJoystick Flight
+   * org.wpilib.command2.button.CommandGenericHID}'s subclasses for {@link
+   * CommandXboxController Xbox}/{@link org.wpilib.command2.button.CommandDualShock4Controller
+   * PS4} controllers or {@link org.wpilib.command2.button.CommandJoystick Flight
    * joysticks}.
    */
   private void configureBindings() {
@@ -64,7 +64,7 @@ public class RobotContainer {
     m_swerve.setDefaultCommand(m_swerve.driveFieldOriented(m_driveStream));
 
     // Start re-zeroes field-oriented forward to wherever the robot is facing.
-    m_driverController.start().onTrue(m_swerve.zeroGyro());
+    m_driverController.menu().onTrue(m_swerve.zeroGyro());
 
     // Hold X to lock the wheels in an X and resist pushing.
     m_driverController.x().whileTrue(m_swerve.lock());
