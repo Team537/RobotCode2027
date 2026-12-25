@@ -13,8 +13,8 @@ REV MAXSwerve modules.
 | CAN IDs (drive / steer) | FL 1/2, FR 3/4, BR 5/6, BL 7/8 | Confirmed |
 | CAN bus | `can_s0` for every device | Assumed |
 | Absolute encoders | REV Through Bore on the steer Spark MAX, inverted | Assumed (MAXSwerve standard) |
-| Gearing | 4.71:1 drive (14T pinion), 46.42:1 steer, 3 in wheels | Pinion assumed |
-| Module positions | 8.25 in from center on each axis (20 in square frame) | Assumed; measure |
+| Gearing | 4.71:1 drive (14T pinion, 22T spur), 46.42:1 steer, 3 in wheels | Pinion confirmed; spur assumed |
+| Module positions | 8 in from center on each axis (19.5 in square frame, wheels 1.75 in in from the edge per REV drawing REV-21-3005) | From measured frame |
 | Current limits (stator) | 40 A drive, 20 A steer | Starting point |
 | PID | Drive P 0.2, steer P 25 | Starting point; tune |
 | Encoder offsets | 0 on all modules | **Placeholder; must be measured** |
