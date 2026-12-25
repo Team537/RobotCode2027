@@ -2,15 +2,15 @@
   "$schema": "https://config.yagsl.com/schemas/physicalproperties.json",
   "gearing": {
     "drive": {
-      "gearRatio": 5.89,
-      "diameter": 4
+      "gearRatio": 4.71,
+      "diameter": 3
     },
     "angle": {
-      "gearRatio": 12.1
+      "gearRatio": 46.42
     }
   },
   "statorCurrentLimit": {
     "drive": 40,
-    "angle": 40
+    "angle": 20
   }
 }

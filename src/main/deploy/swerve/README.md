@@ -1,33 +1,38 @@
-# Swerve config
+# Swerve config: Woody
 
-YAGSL builds the drivetrain from the JSON files in `base/`. They were generated at
-[config.yagsl.com](https://config.yagsl.com) for our REV MAXSwerve modules.
+YAGSL builds the drivetrain from the JSON files in `base/`. This branch's config is for Woody, on
+REV MAXSwerve modules.
 
-| Setting | Value |
-|---|---|
-| Gyro | Pigeon 2, CAN ID 42 |
-| Drive motors | Kraken X60 (TalonFX) on all four modules |
-| Steer motors | NEO 550 on Spark MAX |
-| Absolute encoders | REV Through Bore, attached to the steer Spark MAX |
-| CAN IDs (drive / steer) | FL 2/3, FR 4/5, BL 6/7, BR 8/9 |
-| Gearing | 4.71:1 drive, 46.42:1 steer, 3 in wheels |
-| Current limits (stator) | 40 A drive, 20 A steer |
-| Module positions | 8.25 in from center on each axis (20 in frame, wheels 1.75 in in from the edge per REV drawing REV-21-3005) |
+**Not calibrated yet. Do not enable the robot until the encoder offsets are set (see below).**
+
+| Setting | Value | Status |
+|---|---|---|
+| Gyro | Pigeon 2, CAN ID 42 | Confirmed |
+| Drive motors | Kraken X60 (TalonFX) | Confirmed |
+| Steer motors | NEO 550 on Spark MAX | Confirmed |
+| CAN IDs (drive / steer) | FL 1/2, FR 3/4, BR 5/6, BL 7/8 | Confirmed |
+| CAN bus | `can_s0` for every device | Assumed |
+| Absolute encoders | REV Through Bore on the steer Spark MAX, inverted | Assumed (MAXSwerve standard) |
+| Gearing | 4.71:1 drive (14T pinion), 46.42:1 steer, 3 in wheels | Pinion assumed |
+| Module positions | 8.25 in from center on each axis (20 in square frame) | Assumed; measure |
+| Current limits (stator) | 40 A drive, 20 A steer | Starting point |
+| PID | Drive P 0.2, steer P 25 | Starting point; tune |
+| Encoder offsets | 0 on all modules | **Placeholder; must be measured** |
 
 Keep the steer limit at 20 A. A stalled NEO 550 lasts minutes at 20 A but only seconds at 40 A
-or more. The drive limit can go up to 60 A once brownouts have been checked.
+or more.
 
-Speed limits are in `Constants.DriveConstants`: 5.08 m/s module free speed, 4.3 m/s chassis
-(replace with the measured top speed).
+## Encoder offsets
 
-Still to do on the real robot:
+YAGSL writes `absoluteEncoderOffset` to each Spark MAX when the robot code starts, and it is saved
+there. That replaces the zero set with the REV calibration tool, so write down each Spark MAX's
+zero offset from REV Hardware Client before the first deploy.
 
-- Tune the PID gains in `modules/pidfproperties.json`. The steer P of 0.01 is likely far too
-  low.
-- Verify the encoder offsets and inversions using the tuning guide on
-  [config.yagsl.com](https://config.yagsl.com).
+Offsets are in degrees, from 0 up to (not including) 360. Negative values are not valid. Each is
+the encoder's reading with the wheel pointing straight forward, as if the zero offset were 0 and
+the encoder were not inverted.
 
-If you change the drivetrain config, also update `../pathplanner/settings.json` (gearing, wheel
-size, module positions, drive motor, current limit, max speed), since PathPlanner uses it for
-autos. Mass, MOI and bumper size there are estimates until measured; see
-`docs/drivetrain-measurements.md`.
+## When the drivetrain changes
+
+Also update `../pathplanner/settings.json` (gearing, wheel size, module positions, max speed) and
+`Constants.DriveConstants`. Mass, MOI and bumper size in the PathPlanner settings are estimates.
